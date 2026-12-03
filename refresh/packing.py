@@ -160,6 +160,25 @@ def box_of(txt, boxes):
 
 
 # ---------------- courier lookups (read-only) ----------------
+import threading as _th
+_LP_LOCK, _LP_LAST = _th.Lock(), [0.0]
+
+
+def _lp_req(method, url, **kw):
+    """Leopards allows 1 request per second (bursts up to 30) and answers 429 above that: space calls 1.1 s apart, back off on 429."""
+    for wait in (0, 2, 5, 10, 20):
+        if wait:
+            time.sleep(wait)
+        with _LP_LOCK:
+            gap = 1.1 - (time.time() - _LP_LAST[0])
+            if gap > 0:
+                time.sleep(gap)
+            _LP_LAST[0] = time.time()
+        r = requests.request(method, url, **kw)
+        if r.status_code != 429:
+            return r
+    return r
+
 def _qw(cn):
     r = requests.get("https://qapi.qwqer.pk/api/orders/merchant/detail/%s/" % cn, headers={"QWQER-API-KEY": SEC["qwqer_key"]}, timeout=30)
     if r.status_code != 200:
@@ -178,7 +197,7 @@ def _px(cn):
 
 
 def _lp(batch):
-    r = requests.post("https://merchantapi.leopardscourier.com/api/trackBookedPacket/format/json/",
+    r = _lp_req("POST", "https://merchantapi.leopardscourier.com/api/trackBookedPacket/format/json/",
                       data={"api_key": SEC["leopards_key"], "api_password": SEC["leopards_password"], "track_numbers": ",".join(batch)}, timeout=120)
     out = {}
     for p in (r.json() or {}).get("packet_list") or []:

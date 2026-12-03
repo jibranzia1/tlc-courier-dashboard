@@ -171,6 +171,25 @@ def postex(token, trackings, budget=100):
 
 # ---------------- Leopards ----------------
 LP_BASE = "https://merchantapi.leopardscourier.com/api/"
+import threading as _th
+_LP_LOCK, _LP_LAST = _th.Lock(), [0.0]
+
+
+def _lp_req(method, url, **kw):
+    """Leopards allows 1 request per second (bursts up to 30) and answers 429 above that: space calls 1.1 s apart, back off on 429."""
+    for wait in (0, 2, 5, 10, 20):
+        if wait:
+            time.sleep(wait)
+        with _LP_LOCK:
+            gap = 1.1 - (time.time() - _LP_LAST[0])
+            if gap > 0:
+                time.sleep(gap)
+            _LP_LAST[0] = time.time()
+        r = requests.request(method, url, **kw)
+        if r.status_code != 429:
+            return r
+    return r
+
 
 
 def _lp_time(s):
@@ -181,7 +200,7 @@ def _lp_time(s):
 
 
 def leopards_batch(key, pw, batch):
-    r = requests.post(LP_BASE + "trackBookedPacket/format/json/", data={"api_key": key, "api_password": pw, "track_numbers": ",".join(batch)}, timeout=60)
+    r = _lp_req("POST", LP_BASE + "trackBookedPacket/format/json/", data={"api_key": key, "api_password": pw, "track_numbers": ",".join(batch)}, timeout=60)
     r.raise_for_status()
     j = r.json() or {}
     if str(j.get("status")) != "1":
