@@ -764,7 +764,7 @@
     figs($('pk-figs'), [
       { label: 'Parcels in the packing lists', value: R.length, sub: (R.length ? fInt(new Set(R.map((r) => r.d)).size) + ' days, up to ' + last : 'no lists yet') },
       { label: 'Packed in a carton', value: R.length ? ctn.length / R.length : null, fmt: fPct, unit: '', sub: fInt(ctn.length) + ' parcels, charged by box size' },
-      { label: 'Light items in big cartons', value: light.length, alert: light.length > 0, sub: 'under 3 kg inside, charged as 6 kg or more' },
+      { label: 'Light items in big cartons', value: light.length, alert: light.length > 0, sub: 'under 3 kg inside a box that counts as 6 kg+' },
       { label: 'Charged above our box', value: flag.length, alert: flag.length > 0, sub: 'courier weight well above goods and box' },
     ]);
     $('pk-say').textContent = 'Each parcel in the warehouse list, matched by tracking number with the weight its courier recorded. Box-size weight = length x width x height in cm / 5,000, as in all three contracts. Mailer bags are charged on weight only.';
