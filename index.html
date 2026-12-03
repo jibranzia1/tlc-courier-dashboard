@@ -380,6 +380,7 @@ tbody tr.in { animation: rowin var(--dur-long) var(--ease-out) both; }
         <button class="tab" role="tab" id="t-pickups" aria-controls="p-pickups" data-tab="pickups">Pickups</button>
         <button class="tab" role="tab" id="t-costs" aria-controls="p-costs" data-tab="costs">Costs</button>
         <button class="tab" role="tab" id="t-bills" aria-controls="p-bills" data-tab="bills">Bills<span class="count" id="bill-count"></span></button>
+        <button class="tab" role="tab" id="t-packing" aria-controls="p-packing" data-tab="packing">Packing</button>
         <span class="tab-ind" id="tab-ind" aria-hidden="true"></span>
       </nav>
     </div>
@@ -580,6 +581,28 @@ tbody tr.in { animation: rowin var(--dur-long) var(--ease-out) both; }
         <summary>How the bill check works</summary>
         <dl class="guide-list" id="bill-how"></dl>
       </details>
+    </section>
+
+    <!-- PACKING -->
+    <section class="panel-tab" id="p-packing" role="tabpanel" aria-labelledby="t-packing" hidden>
+      <div class="filters"><div class="seg" role="group" aria-label="Period" id="pk-r"><span class="seg-ind" aria-hidden="true"></span><button type="button" data-v="7">Last 7 days</button><button type="button" data-v="30">Last 30 days</button><button type="button" data-v="all">All</button></div></div>
+      <div class="figs" id="pk-figs"></div>
+      <section class="sec">
+        <div class="sec-head"><h2>Box used and what couriers charged</h2><p id="pk-say"></p></div>
+        <div class="table-wrap"><table id="pk-box"></table></div>
+      </section>
+      <section class="sec">
+        <div class="sec-head"><h2>Light items in big cartons</h2><p>Under 3 kg of goods in a carton that couriers charge as 6 kg or more. These could go in a bigger mailer bag.</p></div>
+        <div class="table-wrap"><table id="pk-light"></table></div>
+      </section>
+      <section class="sec">
+        <div class="sec-head"><h2>Charged above the box we used</h2><p>The courier's weight is well above both the goods and the box size. Worth a question to the courier.</p></div>
+        <div class="table-wrap"><table id="pk-flag"></table></div>
+      </section>
+      <section class="sec">
+        <div class="sec-head"><h2>Daily packing lists received</h2><p>From the Google Drive folder "TLC PK - Warehouse Daily Packing Lists".</p></div>
+        <div class="table-wrap"><table id="pk-files"></table></div>
+      </section>
     </section>
 
     <div class="fail" id="fail" hidden></div>

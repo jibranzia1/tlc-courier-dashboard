@@ -57,7 +57,7 @@
   $('unlock').addEventListener('submit', (e) => { e.preventDefault(); if ($('pw').value) unlock($('pw').value, $('remember').checked); else { $('err').textContent = 'Enter the password.'; $('pw').focus(); } });
   $('pw').addEventListener('input', () => { $('pw').removeAttribute('aria-invalid'); $('err').textContent = ''; });
   $('lockout').addEventListener('click', () => {
-    store.del(); D = null; booted = false; PW = null; BILL = null; billLoading = null; BL = null; FX = null;
+    store.del(); D = null; booted = false; PW = null; BILL = null; billLoading = null; BL = null; FX = null; PACK = null; packLoading = null;
     $('app').hidden = true; $('lock').hidden = false; $('pw').value = ''; $('pw').focus();
   });
 
@@ -112,8 +112,8 @@
   };
 
   // ---------- state ----------
-  const st = { tab: 'overview', p: '60', from: null, to: null, lc: 'all', la: '14', lq: '', shown: 50, bc: 'all', bk: 'claim', blc: 'all', bq: '', bshown: 50, fs: 'missing', fshown: 50 };
-  const TABS = ['overview', 'qwqer', 'postex', 'leopards', 'late', 'speed', 'returns', 'pickups', 'costs', 'bills'];
+  const st = { tab: 'overview', p: '60', from: null, to: null, lc: 'all', la: '14', lq: '', shown: 50, bc: 'all', bk: 'claim', blc: 'all', bq: '', bshown: 50, fs: 'missing', fshown: 50, pkr: '7' };
+  const TABS = ['overview', 'qwqer', 'postex', 'leopards', 'late', 'speed', 'returns', 'pickups', 'costs', 'bills', 'packing'];
   function readHash() {
     const h = new URLSearchParams(location.hash.slice(1));
     if (TABS.includes(h.get('t'))) st.tab = h.get('t');
@@ -733,6 +733,59 @@
       acts.map((r) => [td(r.action), td(fRs(r.saving), 'n cell-big'), td(r.owner), td(r.note, 'small dim')]).concat([[td(el('b', null, 'Total')), td(fRs(d3.sum(acts, (r) => r.saving)), 'n cell-big'), td(''), td('')]]), { animate: first });
   }
 
+  // ---------- render: packing ----------
+  // The packing check (warehouse box vs courier weight) lives in its own encrypted file and opens on first visit.
+  let PACK = null, packLoading = null;
+  function loadPack() {
+    if (PACK) return Promise.resolve(PACK);
+    if (window.TLC_PREVIEW_PACK) { PACK = window.TLC_PREVIEW_PACK; return Promise.resolve(PACK); }
+    if (!packLoading) packLoading = decrypt(PW, 'pack.enc.json').then((b) => { PACK = b; return b; }).catch((e) => { packLoading = null; throw e; });
+    return packLoading;
+  }
+  const fKg = (v) => (v == null || isNaN(v)) ? '-' : d3.format(',.1f')(v) + ' kg';
+  const pkCour = (c) => (COL[c] ? who(c) : c);
+  function renderPacking(first) {
+    if (!PACK) {
+      $('pk-say').textContent = 'Opening the packing check.';
+      loadPack().then(() => { if (st.tab === 'packing') renderPacking(true); })
+        .catch(() => { $('pk-say').textContent = 'The packing check is not ready yet. It is written at the next refresh, 11 AM or 6 PM; reload the page after that.'; });
+      return;
+    }
+    pressSeg($('pk-r'), 'v', st.pkr);
+    const days = [...new Set(PACK.rows.map((r) => r.d).filter(Boolean))].sort();
+    const last = days[days.length - 1];
+    let R = PACK.rows;
+    if (st.pkr !== 'all' && last) {
+      const cut = d3.timeFormat('%Y-%m-%d')(d3.timeDay.offset(new Date(last + 'T00:00:00'), -(+st.pkr - 1)));
+      R = R.filter((r) => r.d && r.d >= cut);
+    }
+    const ctn = R.filter((r) => !r.bag && r.box !== '?' && r.box != null), light = R.filter((r) => r.light), flag = R.filter((r) => r.flag);
+    const qwl = light.filter((r) => r.c === 'QWQER' && r.amt);
+    figs($('pk-figs'), [
+      { label: 'Parcels in the packing lists', value: R.length, sub: (R.length ? fInt(new Set(R.map((r) => r.d)).size) + ' days, up to ' + last : 'no lists yet') },
+      { label: 'Packed in a carton', value: R.length ? ctn.length / R.length : null, fmt: fPct, unit: '', sub: fInt(ctn.length) + ' parcels, charged by box size' },
+      { label: 'Light items in big cartons', value: light.length, alert: light.length > 0, sub: 'under 3 kg inside, charged as 6 kg or more' },
+      { label: 'Charged above our box', value: flag.length, alert: flag.length > 0, sub: 'courier weight well above goods and box' },
+    ]);
+    $('pk-say').textContent = 'Each parcel in the warehouse list, matched by tracking number with the weight its courier recorded. Box-size weight = length x width x height in cm / 5,000, as in all three contracts. Mailer bags are charged on weight only.';
+    const g = d3.groups(R, (r) => r.box + '|' + r.lab).sort((a, b) => b[1].length - a[1].length);
+    const avg = (rs, k) => { const v = rs.map((r) => r[k]).filter((x) => x != null); return v.length ? d3.mean(v) : null; };
+    table($('pk-box'), [['Box'], ['Parcels', 'n'], ['Goods (avg)', 'n'], ['Box-size weight', 'n'], ['QWQER charged (avg)', 'n'], ['PostEx charged (avg)', 'n'], ['Leopards charged (avg)', 'n']],
+      g.map(([k, rs]) => [td(k.split('|')[1]), td(fInt(rs.length), 'n'), td(fKg(avg(rs, 'kg')), 'n'), td(rs[0].bag ? 'not used' : fKg(rs[0].vol), 'n'),
+        ...['QWQER', 'PostEx', 'Leopards'].map((c) => td(fKg(avg(rs.filter((r) => r.c === c), 'cw')), 'n'))]), { animate: first });
+    table($('pk-light'), [['Day'], ['Order'], ['Courier'], ['Box'], ['Contents'], ['Goods', 'n'], ['Courier charged', 'n'], ['QWQER Rs', 'n']],
+      light.slice(0, 200).map((r) => [td(r.d), td(r.o), td(pkCour(r.c)), td(r.lab), td(r.items, 'small'), td(fKg(r.kg), 'n'), td(fKg(r.cw), 'n'), td(r.amt ? fInt(r.amt) : '-', 'n')]), { animate: first });
+    $('pk-light').closest('.sec').hidden = !light.length;
+    table($('pk-flag'), [['Day'], ['Order'], ['Courier'], ['Tracking'], ['Box'], ['Goods', 'n'], ['Box-size weight', 'n'], ['Courier charged', 'n'], ['Courier size (cm)']],
+      flag.slice(0, 200).map((r) => [td(r.d), td(r.o), td(pkCour(r.c)), td(r.cn, 'small'), td(r.lab), td(fKg(r.kg), 'n'), td(r.bag ? '-' : fKg(r.vol), 'n'), td(fKg(r.cw), 'n cell-big'), td(r.cdim ? r.cdim.join(' x ') : '-', 'small')]), { animate: first });
+    $('pk-flag').closest('.sec').hidden = !flag.length;
+    table($('pk-files'), [['Day'], ['File'], ['Rows', 'n'], ['Rows without a box', 'n'], ['Unknown box', 'n'], ['Status']],
+      (PACK.files || []).map((f) => [td(f.day || '-'), td(f.name, 'small'), td(f.rows == null ? '-' : fInt(f.rows), 'n'), td(f.blank_box_rows == null ? '-' : fInt(f.blank_box_rows), 'n'),
+        td(f.unknown_box == null ? '-' : fInt(f.unknown_box), 'n'), td(f.err ? 'Could not read: ' + f.err : 'Read', f.err ? 'small' : 'small dim')]));
+    growBars($('p-packing'));
+  }
+  $('pk-r').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; st.pkr = b.dataset.v; renderPacking(false); });
+
   // ---------- render: bills ----------
   // The bill check (weights and rates, Jun onwards) lives in its own encrypted file and opens on first visit.
   let BILL = null, billLoading = null;
@@ -1128,6 +1181,7 @@
     else if (name === 'pickups') renderPickups(a);
     else if (name === 'costs') renderCosts(a, first);
     else if (name === 'bills') renderBills(first);
+    else if (name === 'packing') renderPacking(first);
     else { const c = CS.find((x) => CKEY[x] === name); if (c) renderCourier(c, a, first); }
   }
   function update() {
