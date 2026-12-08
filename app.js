@@ -826,11 +826,22 @@
     $('m-lock').hidden = true; $('m-body').hidden = false;
     const M = MONEY, F = M.figs;
     const t = M.as_of.slice(11);
-    $('m-say').textContent = 'Updated ' + fD(M.as_of.slice(0, 10), true) + ', ' + d3.timeFormat('%-I:%M %p')(new Date('2000-01-01T' + t + ':00')) + '. Bank file from finance covers up to ' + fMD(M.bank_to) + '. Checks start ' + fMD(M.since) + '.';
+    // the date range at the top filters everything dated; open items and bills to pay are always as of today
+    const endOpen = st.to >= MAX;                       // range ending on the last order day also takes later money dates
+    const inR = (d) => !!d && d >= st.from && (endOpen || d <= st.to);
+    const mInR = (m) => !!m && (m + '-31') >= st.from && (endOpen || (m + '-01') <= st.to);
+    const rp = M.pays.filter((p) => inR(p.date));
+    const rec = rp.filter((p) => /^Received|Found by finance/.test(p.status));
+    const sumN = (a, k) => d3.sum(a, (x) => x[k] || 0);
+    const qIn = M.qwqer_bank ? sumN(M.qwqer_bank.filter((r) => inR(r.date)), 'amt') : sumN(M.qwqer.filter((r) => mInR(r.m)), 'received');
+    const pxIn = sumN(rec.filter((p) => p.who === 'PostEx'), 'net'), lpIn = sumN(rec.filter((p) => p.who === 'Leopards'), 'net');
+    const nf = rp.filter((p) => p.status === 'NOT FOUND in bank');
+    $('m-say').textContent = 'Showing ' + fD(st.from, true) + ' to ' + (endOpen ? 'today' : fD(st.to, true)) + ' (change it with the dates above). Updated ' + fD(M.as_of.slice(0, 10), true) + ', ' + d3.timeFormat('%-I:%M %p')(new Date('2000-01-01T' + t + ':00')) +
+      '. Bank file from finance covers up to ' + fMD(M.bank_to) + '. Money checks start ' + fMD(M.since) + '. "Bills to pay" and "in dispute" are always as of today.';
     figs($('m-figs'), [
-      { label: 'COD received in the bank', value: F.cod_in, fmt: fRs, sub: 'PostEx ' + fRs(F.postex_in) + ', Leopards ' + fRs(F.leopards_in) + ', QWQER ' + fRs(F.qwqer_in) },
-      { label: 'Payments not found in the bank', value: F.not_found, alert: F.not_found > 0, sub: F.not_found ? fRs(F.not_found_rs) + ' to check with finance' : 'every payment up to the bank file date is matched' },
-      { label: 'Bills to pay now', value: F.to_pay, fmt: fRs, sub: 'checked and correct' },
+      { label: 'COD received in the bank', value: pxIn + lpIn + qIn, fmt: fRs, sub: (M.bank_to && st.from > M.bank_to) ? 'finance\'s bank file only goes up to ' + fMD(M.bank_to) + ', so nothing in this period can be checked yet' : 'PostEx ' + fRs(pxIn) + ', Leopards ' + fRs(lpIn) + ', QWQER ' + fRs(qIn) },
+      { label: 'Payments not found in the bank', value: nf.length, alert: nf.length > 0, sub: nf.length ? fRs(sumN(nf, 'net')) + ' to check with finance' : fInt(rp.length) + ' payments in this period, all matched or after the bank file' },
+      { label: 'Bills to pay now', value: F.to_pay, fmt: fRs, sub: 'checked and correct, as of today' },
       { label: 'Overbilled, in dispute', value: F.disputed, fmt: fRs, alert: F.disputed > 0, sub: F.disputed ? 'do not pay until corrected' : 'nothing in dispute' },
     ]);
     $('money-count').textContent = (M.open || []).length ? fInt(M.open.length) : '';
@@ -838,28 +849,29 @@
       (M.open || []).map((o) => [td(COL[o.c] ? who(o.c) : o.c), td(o.what), td(fRsN(o.amt), 'n cell-big'), td(o.way, 'small'), td(o.next, 'small dim')]), { animate: first });
     $('m-open').closest('.sec').hidden = !(M.open || []).length;
     pressSeg($('m-bc'), 'v', st.mbc);
-    const bl = M.bills.filter((b) => st.mbc === 'all' || b.c === st.mbc);
+    const bl = M.bills.filter((b) => (st.mbc === 'all' || b.c === st.mbc) && (mInR(b.m) || b.status === 'To pay' || b.status === 'Dispute'));
     table($('m-bills'), [['Month'], ['Courier'], ['Bill no.'], ["Courier's system", 'n'], ['Bill', 'n'], ['To pay', 'n'], ['Paid', 'n'], ['Status'], ['Note']],
       bl.map((b) => [td(fMonth(b.m)), td(who(b.c)), td(b.ref || '-', 'small'), td(b.system == null ? '-' : (b.est ? '~' : '') + fRs(b.system), 'n'),
         td(fRsN(b.amount), 'n cell-big'), td(b.pay != null ? fRs(b.pay) : '-', 'n'), td(fRsN(b.paid), 'n'), td(mStat(b.status)), td(b.issue || b.note || '', 'small')]), { animate: first });
     pressSeg($('m-pf'), 'v', st.mpf);
     renderMoneyPays();
     table($('m-qw'), [['Delivery month'], ['Delivered parcels', 'n'], ['COD on parcels', 'n'], ['Owed to us (after 4%)', 'n'], ['Received in bank', 'n'], ['Running balance', 'n']],
-      M.qwqer.map((r, i) => [td(fMonth(r.m)), td(fInt(r.parcels), 'n'), td(fRs(r.cod), 'n'), td(fRs(r.owed), 'n'), td(fRs(r.received), 'n'),
-        td((r.bal >= 0 ? '+' : '') + fRs(r.bal), 'n cell-big' + (i === M.qwqer.length - 1 && r.bal < 0 ? ' bad-t' : ''))]));
+      M.qwqer.filter((r) => mInR(r.m)).map((r, i, A2) => [td(fMonth(r.m)), td(fInt(r.parcels), 'n'), td(fRs(r.cod), 'n'), td(fRs(r.owed), 'n'), td(fRs(r.received), 'n'),
+        td((r.bal >= 0 ? '+' : '') + fRs(r.bal), 'n cell-big' + (i === A2.length - 1 && r.bal < 0 ? ' bad-t' : ''))]));
     table($('m-qret'), [['Tracking'], ['COD QWQER paid us', 'n'], ['COD invoice'], ['Invoice date']],
-      M.qret.map((r) => [td(r.cn), td(fRs(r.cod), 'n'), td(r.inv || '-', 'small'), td(fMD(r.invd))]));
-    $('m-qret').closest('.sec').hidden = !M.qret.length;
+      M.qret.filter((r) => !r.invd || inR(r.invd)).map((r) => [td(r.cn), td(fRs(r.cod), 'n'), td(r.inv || '-', 'small'), td(fMD(r.invd))]));
+    $('m-qret').closest('.sec').hidden = !$('m-qret').tBodies[0].rows.length;
     table($('m-misc'), [['Date'], ['Payment'], ['Extra charge', 'n'], ['Adjustment', 'n'], ['Net paid', 'n']],
-      M.misc.map((r) => [td(fMD(r.date)), td(r.id, 'small'), td(fRsN(r.misc), 'n cell-big'), td(r.adj ? fRs(r.adj) : '-', 'n'), td(fRsN(r.net), 'n')]));
-    $('m-misc').closest('.sec').hidden = !M.misc.length;
+      M.misc.filter((r) => inR(r.date)).map((r) => [td(fMD(r.date)), td(r.id, 'small'), td(fRsN(r.misc), 'n cell-big'), td(r.adj ? fRs(r.adj) : '-', 'n'), td(fRsN(r.net), 'n')]));
+    $('m-misc').closest('.sec').hidden = !$('m-misc').tBodies[0].rows.length;
     table($('m-unm'), [['Bank date'], ['Finance tag'], ['Amount', 'n'], ['Narration']],
-      M.unmatched.map((r) => [td(fMD(r.date)), td(r.tag || '-'), td(fRs(r.amt), 'n'), td(r.desc, 'small dim')]));
-    $('m-unm').closest('.sec').hidden = !M.unmatched.length;
+      M.unmatched.filter((r) => inR(r.date)).map((r) => [td(fMD(r.date)), td(r.tag || '-'), td(fRs(r.amt), 'n'), td(r.desc, 'small dim')]));
+    $('m-unm').closest('.sec').hidden = !$('m-unm').tBodies[0].rows.length;
     growBars($('p-money'));
   }
   function renderMoneyPays() {
-    const P0 = MONEY.pays.filter((p) => st.mpf === 'all' ? true : st.mpf === 'issue' ? !/^Received$|Found by finance|After the last bank file/.test(p.status) : p.who === st.mpf);
+    const endOpen = st.to >= MAX;
+    const P0 = MONEY.pays.filter((p) => !!p.date && p.date >= st.from && (endOpen || p.date <= st.to)).filter((p) => st.mpf === 'all' ? true : st.mpf === 'issue' ? !/^Received$|Found by finance|After the last bank file/.test(p.status) : p.who === st.mpf);
     table($('m-pays'), [['Date'], ['Courier'], ['Payment no.'], ['Parcels', 'n'], ['Expected', 'n'], ['In bank', 'n'], ['Bank date'], ['Days late', 'n'], ['Status']],
       P0.slice(0, st.mshown).map((p) => [td(fMD(p.date)), td(who(p.who)), td(p.id, 'small'), td(p.parcels ? fInt(p.parcels) : '-', 'n'), td(fRsN(p.net), 'n'),
         td(fRsN(p.bank_amt), 'n'), td(fMD(p.bank_date)), td(p.days == null ? '-' : fInt(p.days), 'n'), td(mStat(p.status))]));
