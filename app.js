@@ -26,7 +26,8 @@
     const key = await crypto.subtle.deriveKey({ name: 'PBKDF2', salt: b64(e.salt), iterations: e.iter, hash: 'SHA-256' }, base, { name: 'AES-GCM', length: 256 }, false, ['decrypt']);
     let plain;
     try { plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b64(e.iv) }, key, b64(e.ct)); } catch (err) { throw new Error('password'); }
-    return JSON.parse(new TextDecoder().decode(plain));
+    const txt = new TextDecoder().decode(plain);
+    try { return JSON.parse(txt); } catch (err) { return JSON.parse(txt.replace(/(?<=[\[,:])\s*(?:NaN|-?Infinity)(?=\s*[,\]}])/g, 'null')); }   // older files could carry NaN
   }
 
   let D = null, A = null, OPEN = [], MIN = null, MAX = null, booted = false, PW = null;
