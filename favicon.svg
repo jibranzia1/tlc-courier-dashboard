@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="TLC courier performance">
+  <rect width="64" height="64" rx="12" fill="#00082e"/>
+  <g fill="#c8e928">
+    <rect x="8" y="22" width="12" height="4" rx="2"/>
+    <rect x="4" y="30" width="16" height="4" rx="2"/>
+    <rect x="10" y="38" width="10" height="4" rx="2"/>
+  </g>
+  <path d="M25 22.5 L40 15 L55 22.5 V41.5 L40 49 L25 41.5 Z" fill="#c8e928"/>
+  <path d="M25 22.5 L40 30 L55 22.5 M40 30 V49" fill="none" stroke="#00082e" stroke-width="3" stroke-linejoin="round"/>
+  <path d="M32.5 18.75 L47.5 26.25 V32" fill="none" stroke="#00082e" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+</svg>
