@@ -68,9 +68,9 @@
   const KCLS = ['k0', 'k1', 'k2', 'k3', 'k4', 'k5'];
   const KLAB = ['Same day', 'Next day', '2 days', '3 days', '4 days', '5 days or more'];
   const fInt = (v) => d3.format(',.0f')(v);
-  const fPct = (v) => (v == null || isNaN(v)) ? 'n/a' : Math.round(v * 100) + '%';
-  const fPct1 = (v) => (v == null || isNaN(v)) ? 'n/a' : (v * 100).toFixed(1) + '%';
-  const fDay = (v) => (v == null || isNaN(v)) ? 'n/a' : v.toFixed(1);
+  const fPct = (v) => (v == null || isNaN(v)) ? '–' : Math.round(v * 100) + '%';
+  const fPct1 = (v) => (v == null || isNaN(v)) ? '–' : (v * 100).toFixed(1) + '%';
+  const fDay = (v) => (v == null || isNaN(v)) ? '–' : v.toFixed(1);
   const fRs = (v) => 'Rs ' + d3.format(',.0f')(v);
   const el = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
   const live = (c) => !!(A && A.live && A.live[c]);
@@ -89,7 +89,7 @@
   function tween(node, to, fmt) {
     const from = node._v; node._v = to;
     cancelAnimationFrame(node._raf);
-    if (to == null || isNaN(to)) { node.textContent = 'n/a'; return; }
+    if (to == null || isNaN(to)) { node.textContent = '–'; return; }
     if (from == null || isNaN(from) || RM.matches || from === to) { node.textContent = fmt(to); return; }
     const t0 = performance.now(), dur = 450;
     const step = (now) => {
@@ -301,7 +301,7 @@
 
   // stacked bars over time buckets
   function stackBars(box, data, series, opt) {
-    if (!data.length || !d3.sum(data, (d) => d3.sum(series, (s) => d[s]))) return empty(box, 'No parcels', 'Nothing was handed to a courier in this range.');
+    if (!data.length || !d3.sum(data, (d) => d3.sum(series, (s) => d[s]))) return empty(box, (opt.empty || [])[0] || 'No parcels', (opt.empty || [])[1] || 'Nothing was handed to a courier in this range.');
     const { svg, w, h, m } = frame(box, 260, { t: 12, r: 8, b: 28, l: 44 });
     svg.attr('aria-label', opt.aria);
     const x = d3.scaleBand().domain(data.map((d) => d.k)).range([m.l, w - m.r]).padding(data.length > 30 ? 0.18 : 0.3);
@@ -519,7 +519,7 @@
       CS.map((c) => {
         const o = a.by[c], has = o.n > 0;
         return [
-          td(whoLink(c)), td(fInt(o.n), 'n'), td(has ? fPct(o.share) : 'n/a', 'n' + (has ? '' : ' dim')),
+          td(whoLink(c)), td(fInt(o.n), 'n'), td(has ? fPct(o.share) : '–', 'n' + (has ? '' : ' dim')),
           td(fPct(o.op), 'n cell-big' + (o.op == null ? ' dim' : '')), td(fDay(o.avg), 'n'), td(fPct(o.g5), 'n' + (o.g5 > 0.1 ? ' bad-t' : '')),
           td(o.sd ? split(o.b) : el('span', 'dim small', has ? 'Not settled yet' : 'No parcels in range')),
           td(live(c) ? fPct1(o.rr) : 'Not connected', 'n' + (live(c) ? '' : ' dim')),
@@ -579,7 +579,7 @@
       table($('late-table'), [['Order'], ['Courier'], ['City'], ['Handed over'], ['Days out', 'n'], ['Due by', 'n'], ['Days late', 'n'], ['Status'], ['Tracking']],
         shown.map((o) => [
           td(o.o, 'mono'), td(who(o.c)), td(o.city || o.g), td(fD(o.d)), td(fInt(o.age), 'n'), td(o.due ? fD(o.due.slice(0, 10)) + ', ' + (o.b === 'am9' ? 'same day' : '7 PM') : o.sla + ' days', 'n dim'),
-          td(fInt(o.over), 'n bad-t'), td(el('span', 'tag' + (o.over > 7 ? ' late' : ''), o.s || 'No update')), td(o.t || 'n/a', 'mono small'),
+          td(fInt(o.over), 'n bad-t'), td(el('span', 'tag' + (o.over > 7 ? ' late' : ''), o.s || 'No update')), td(o.t || '–', 'mono small'),
         ]), { animate: first });
     }
     $('late-more').hidden = rows.length <= st.shown;
@@ -611,7 +611,7 @@
     table($('city-table'), [['Courier'], ...G.map((g) => [g, 'n']), ['All cities', 'n']], CS.map((c) => {
       const cell = (o) => {
         const t = el('td', 'n' + (o.pn < 20 ? ' dim' : ''));
-        if (!o.pn) { t.textContent = o.n ? 'Not settled' : 'n/a'; return t; }
+        if (!o.pn) { t.textContent = o.n ? 'Not settled' : 'No parcels'; return t; }
         t.append(el('div', 'cell-big', fPct(o.op)), el('div', 'small dim', fDay(o.avg) + ' days, ' + fInt(o.pn)));
         return t;
       };
@@ -682,7 +682,7 @@
     const legs = [
       leg('9:00 AM', 'QWQER, Lahore same day', 'Lahore orders placed after the previous afternoon cut-off and before the morning one.', s.am9.avg, s.am9.p90, fmtT(c[0].cut), 'Planned for ' + plan.plan_9am + ' orders. Busy day: 9 days in 10 are at or below it.'),
       leg('7:00 PM', 'QWQER Lahore next day, PostEx other cities', 'Lahore orders from the morning cut-off to the afternoon one, plus 24 hours of other-city orders.', s.pm7.avg, s.pm7.p90, fmtT(c[1].cut),
-        'Lahore ' + (s.pm7_lhr.avg == null ? 'n/a' : s.pm7_lhr.avg.toFixed(1)) + ' and other cities ' + (s.pm7_other.avg == null ? 'n/a' : s.pm7_other.avg.toFixed(1)) + ' on an average day. Planned for ' + plan.plan_7pm + '.'),
+        'Lahore ' + (s.pm7_lhr.avg == null ? '–' : s.pm7_lhr.avg.toFixed(1)) + ' and other cities ' + (s.pm7_other.avg == null ? '–' : s.pm7_other.avg.toFixed(1)) + ' on an average day. Planned for ' + plan.plan_7pm + '.'),
     ];
     // keep figures tweening: reuse old nodes' last values
     if (old.children.length === 2) {
@@ -725,7 +725,7 @@
     figs($('cost-figs'), [
       { label: 'QWQER, per delivered parcel', value: q.cost_delivered, fmt: (v) => fInt(v), unit: ' Rs', sub: q.cost_period ? 'Invoice, ' + q.cost_period : '' },
       { label: 'PostEx, per delivered parcel', value: x.cost_delivered, fmt: (v) => fInt(v), unit: ' Rs', sub: x.cost_period ? 'Invoice, ' + x.cost_period : '' },
-      { label: 'Same-day pickup, extra a month', value: sameDay, fmt: (v) => fInt(v), unit: ' Rs', sub: 'At ' + (a.slots.am9.avg == null ? 'n/a' : a.slots.am9.avg.toFixed(1)) + ' orders a morning in this range' },
+      { label: 'Same-day pickup, extra a month', value: sameDay, fmt: (v) => fInt(v), unit: ' Rs', sub: 'At ' + (a.slots.am9.avg == null ? '–' : a.slots.am9.avg.toFixed(1)) + ' orders a morning in this range' },
       { label: 'Savings on the table, a month', value: d3.sum(acts, (r) => r.saving), fmt: (v) => fInt(v), unit: ' Rs', hot: true, sub: acts.length + ' actions, listed below' },
     ]);
     table($('cost-table'), [['Courier'], ['Used for'], ['Per parcel sent', 'n'], ['Per delivered parcel', 'n'], ['Return rate', 'n'], ['Based on'], ['Verdict']],
@@ -763,7 +763,7 @@
     const ctn = R.filter((r) => !r.bag && r.box !== '?' && r.box != null), light = R.filter((r) => r.light), flag = R.filter((r) => r.flag);
     const qwl = light.filter((r) => r.c === 'QWQER' && r.amt);
     figs($('pk-figs'), [
-      { label: 'Parcels in the packing lists', value: R.length, sub: (R.length ? fInt(new Set(R.map((r) => r.d)).size) + ' days, up to ' + last : 'no lists yet') },
+      { label: 'Parcels in the packing lists', value: R.length, sub: (R.length ? fInt(new Set(R.map((r) => r.d)).size) + ' days, up to ' + fD(last, true) : 'no lists yet') },
       { label: 'Packed in a carton', value: R.length ? ctn.length / R.length : null, fmt: fPct, unit: '', sub: fInt(ctn.length) + ' parcels, charged by box size' },
       { label: 'Light items in big cartons', value: light.length, alert: light.length > 0, sub: 'under 3 kg inside a box that counts as 6 kg+' },
       { label: 'Charged above our box', value: flag.length, alert: flag.length > 0, sub: 'courier weight well above goods and box' },
@@ -775,13 +775,13 @@
       g.map(([k, rs]) => [td(k.split('|')[1]), td(fInt(rs.length), 'n'), td(fKg(avg(rs, 'kg')), 'n'), td(rs[0].bag ? 'not used' : fKg(rs[0].vol), 'n'),
         ...['QWQER', 'PostEx', 'Leopards'].map((c) => td(fKg(avg(rs.filter((r) => r.c === c), 'cw')), 'n'))]), { animate: first });
     table($('pk-light'), [['Day'], ['Order'], ['Courier'], ['Box'], ['Contents'], ['Goods', 'n'], ['Courier charged', 'n'], ['QWQER Rs', 'n']],
-      light.slice(0, 200).map((r) => [td(r.d), td(r.o), td(pkCour(r.c)), td(r.lab), td(r.items, 'small'), td(fKg(r.kg), 'n'), td(fKg(r.cw), 'n'), td(r.amt ? fInt(r.amt) : '-', 'n')]), { animate: first });
+      light.slice(0, 200).map((r) => [td(r.d ? fD(r.d) : '–'), td(r.o), td(pkCour(r.c)), td(r.lab), td(r.items, 'small'), td(fKg(r.kg), 'n'), td(fKg(r.cw), 'n'), td(r.amt ? fInt(r.amt) : '-', 'n')]), { animate: first });
     $('pk-light').closest('.sec').hidden = !light.length;
     table($('pk-flag'), [['Day'], ['Order'], ['Courier'], ['Tracking'], ['Box'], ['Goods', 'n'], ['Box-size weight', 'n'], ['Courier charged', 'n'], ['Courier size (cm)']],
-      flag.slice(0, 200).map((r) => [td(r.d), td(r.o), td(pkCour(r.c)), td(r.cn, 'small'), td(r.lab), td(fKg(r.kg), 'n'), td(r.bag ? '-' : fKg(r.vol), 'n'), td(fKg(r.cw), 'n cell-big'), td(r.cdim ? r.cdim.join(' x ') : '-', 'small')]), { animate: first });
+      flag.slice(0, 200).map((r) => [td(r.d ? fD(r.d) : '–'), td(r.o), td(pkCour(r.c)), td(r.cn, 'small'), td(r.lab), td(fKg(r.kg), 'n'), td(r.bag ? '-' : fKg(r.vol), 'n'), td(fKg(r.cw), 'n cell-big'), td(r.cdim ? r.cdim.join(' x ') : '-', 'small')]), { animate: first });
     $('pk-flag').closest('.sec').hidden = !flag.length;
     table($('pk-files'), [['Day'], ['File'], ['Rows', 'n'], ['Rows without a box', 'n'], ['Unknown box', 'n'], ['Status']],
-      (PACK.files || []).map((f) => [td(f.day || '-'), td(f.name, 'small'), td(f.rows == null ? '-' : fInt(f.rows), 'n'), td(f.blank_box_rows == null ? '-' : fInt(f.blank_box_rows), 'n'),
+      (PACK.files || []).map((f) => [td(f.day ? fD(f.day, true) : '–'), td(f.name, 'small'), td(f.rows == null ? '-' : fInt(f.rows), 'n'), td(f.blank_box_rows == null ? '-' : fInt(f.blank_box_rows), 'n'),
         td(f.unknown_box == null ? '-' : fInt(f.unknown_box), 'n'), td(f.err ? 'Could not read: ' + f.err : 'Read', f.err ? 'small' : 'small dim')]));
     growBars($('p-packing'));
   }
@@ -845,6 +845,20 @@
       { label: 'Bills to pay now', value: F.to_pay, fmt: fRs, sub: 'checked and correct, as of today' },
       { label: 'Overbilled, in dispute', value: F.disputed, fmt: fRs, alert: F.disputed > 0, sub: F.disputed ? 'do not pay until corrected' : 'nothing in dispute' },
     ]);
+    // charts: money that reached the bank, and bills, by month (months touching the chosen dates)
+    const mk = (m) => d3.timeFormat('%b %y')(new Date(m + '-01T00:00:00'));
+    const cod = {};
+    M.pays.forEach((p) => { if (/^Received|Found by finance/.test(p.status)) { const k = (p.bank_date || p.date).slice(0, 7); (cod[k] = cod[k] || { k })[p.who] = (cod[k][p.who] || 0) + (p.bank_amt || p.net || 0); } });
+    (M.qwqer_bank || []).forEach((r) => { const k = r.date.slice(0, 7); (cod[k] = cod[k] || { k }).QWQER = (cod[k].QWQER || 0) + (r.amt || 0); });
+    const codRows = Object.values(cod).filter((r) => mInR(r.k)).sort((a, b) => d3.ascending(a.k, b.k)).map((r) => Object.assign({ QWQER: 0, PostEx: 0, Leopards: 0 }, r));
+    const bills = {};
+    M.bills.forEach((b) => { const v = b.amount != null ? b.amount : b.system; if (v == null) return; (bills[b.m] = bills[b.m] || { k: b.m })[b.c] = v; });
+    const billRows = Object.values(bills).filter((r) => mInR(r.k)).sort((a, b) => d3.ascending(a.k, b.k)).map((r) => Object.assign({ QWQER: 0, PostEx: 0, Leopards: 0 }, r));
+    $('m-ch-say').textContent = 'Months that touch the chosen dates. Hover a bar for amounts. Bills show the invoice amount, or the courier\'s own system figure where no bill has come yet.';
+    ckeys($('k-mcod')); ckeys($('k-mbill'));
+    const tipM = (word) => (d) => [mk(d.k) + ', ' + word, ...CS.filter((c) => d[c]).map((c) => c + ': ' + fRs(d[c])), 'Total: ' + fRs(d3.sum(CS, (c) => d[c] || 0))];
+    stackBars($('ch-mcod'), codRows, CS, { aria: 'COD received in the bank by month and courier', label: mk, tip: tipM('received'), empty: ['Nothing in the bank file yet', 'Finance\'s bank file covers up to ' + fMD(M.bank_to) + '.'] });
+    stackBars($('ch-mbill'), billRows, CS, { aria: 'Courier bills by month', label: mk, tip: tipM('billed'), empty: ['No bills in these months', 'Pick a longer period to see bills.'] });
     $('money-count').textContent = (M.open || []).length ? fInt(M.open.length) : '';
     table($('m-open'), [['Courier'], ['Item'], ['Amount', 'n'], ['Direction'], ['Next step']],
       (M.open || []).map((o) => [td(COL[o.c] ? who(o.c) : o.c), td(o.what), td(fRsN(o.amt), 'n cell-big'), td(o.way, 'small'), td(o.next, 'small dim')]), { animate: first });
@@ -956,7 +970,7 @@
     keys($('k-bill'), BILL_PARTS.map(([, , l, col]) => [l, col]));
     const qi = B.qwqer_invoice;
     $('bill-note').textContent = (qi ? 'QWQER’s ' + fMonth(qi.month) + ' invoice matches its API to the rupee on ' + fInt(qi.matched) + ' of ' + fInt(qi.lines) + ' lines. ' : '')
-      + 'Leopards gives no charge in its API, so its amounts are estimated from the tariff; match them to its invoices before paying. '
+      + 'Leopards amounts here are estimated from the tariff; its actual bills are checked against its own charge records in the Money tab. '
       + 'Parcels that could not be weight-checked (split orders, products with too few single-item parcels) are released when their rate matches the card.';
     // month by month
     const mm = M.filter((r) => st.bc === 'all' || r.c === st.bc);
@@ -1123,7 +1137,7 @@
   }
 
   function gradeChip(k, v, fmt) {
-    const g = grade(k, v), s = el('span', 'gchip' + (g ? ' g-' + g : ''), v == null ? 'n/a' : (fmt || fPct)(v));
+    const g = grade(k, v), s = el('span', 'gchip' + (g ? ' g-' + g : ''), v == null ? 'Too early' : (fmt || fPct)(v));
     if (g) s.title = GRADE[g] + ' (' + tgtText(k) + ')';
     return s;
   }
@@ -1185,7 +1199,7 @@
     const bT = d3.sum(o.b);
     hbars($$('ch-days'), bT ? o.b.map((v, i) => ({ label: KLAB[i], v: v / bT, txt: fPct(v / bT) + ', ' + fInt(v), color: i < 2 ? 'var(--color-accent-deep)' : i === 5 ? 'var(--color-error)' : COL[c] })) : [], { aria: 'Days from handover to delivery', max: 1, emptyTitle: 'No delivered parcels', emptyText: 'Nothing settled in this range.' });
     table($$('groups'), [['City'], ['Parcels', 'n'], ['On promise', 'n'], ['Average days', 'n'], ['Came back', 'n']],
-      A.city_groups.map((g) => { const q = courierAgg(srows.filter((r) => r.g === g)); return [td(g), td(fInt(d3.sum(rows.filter((r) => r.g === g), (r) => r.n)), 'n'), td(q.pn >= 10 ? gradeChip('op', q.op) : el('span', 'dim', q.pn ? fPct(q.op) : 'n/a'), 'n'), td(fDay(q.avg), 'n'), td(q.cdl + q.ret >= 10 ? gradeChip('rr', q.rr, fPct1) : el('span', 'dim', 'n/a'), 'n')]; })
+      A.city_groups.map((g) => { const q = courierAgg(srows.filter((r) => r.g === g)); return [td(g), td(fInt(d3.sum(rows.filter((r) => r.g === g), (r) => r.n)), 'n'), td(q.pn >= 10 ? gradeChip('op', q.op) : el('span', 'dim', q.pn ? fPct(q.op) : '–'), 'n'), td(fDay(q.avg), 'n'), td(q.cdl + q.ret >= 10 ? gradeChip('rr', q.rr, fPct1) : el('span', 'dim', '–'), 'n')]; })
         .filter((r, i) => d3.sum(rows.filter((x) => x.g === A.city_groups[i]), (x) => x.n) > 0), { animate: first });
     // pickup
     const PH = ['Morning, 6 AM to 3 PM', 'Afternoon, 3 to 8 PM', 'Evening, 8 PM to midnight', 'After midnight'], phT = d3.sum(o.ph);
@@ -1218,7 +1232,7 @@
     $$('city-say').textContent = 'By calendar month, ' + MON[+m0.slice(5) - 1] + (m0 === m1 ? '' : ' to ' + MON[+m1.slice(5) - 1]) + ' ' + m1.slice(0, 4) + ', the 12 busiest cities for ' + c + '.';
     if (!cr.length) { $$('cities').replaceChildren(); return; }
     table($$('cities'), [['City'], ['Parcels', 'n'], ['On promise', 'n'], ['Came back', 'n']],
-      cr.map(([city, v]) => [td(city), td(fInt(v.n), 'n'), td(v.pn >= 10 ? gradeChip('op', v.po / v.pn) : el('span', 'dim', v.pn ? fPct(v.po / v.pn) : 'n/a'), 'n'), td(v.dl + v.ret >= 10 ? gradeChip('rr', v.ret / (v.dl + v.ret), fPct1) : el('span', 'dim', 'n/a'), 'n')]), { animate: first });
+      cr.map(([city, v]) => [td(city), td(fInt(v.n), 'n'), td(v.pn >= 10 ? gradeChip('op', v.po / v.pn) : el('span', 'dim', v.pn ? fPct(v.po / v.pn) : '–'), 'n'), td(v.dl + v.ret >= 10 ? gradeChip('rr', v.ret / (v.dl + v.ret), fPct1) : el('span', 'dim', '–'), 'n')]), { animate: first });
   }
 
   // ---------- range bar, tabs ----------
@@ -1254,6 +1268,7 @@
       if (on && pnl.hidden) { pnl.hidden = false; if (!RM.matches) { pnl.classList.remove('enter'); void pnl.offsetWidth; pnl.classList.add('enter'); } }
       else if (!on) pnl.hidden = true;
     });
+    $('rangebar').hidden = name === 'bills' || name === 'packing';   // these two tabs have their own period
     placeInd($('tabs'));
     if (focus) $('t-' + name).focus();
     renderTab(name);
@@ -1296,7 +1311,11 @@
     const when = A.as_of ? fD(A.as_of.slice(0, 10)) + ', ' + d3.timeFormat('%-I:%M %p')(new Date('2000-01-01T' + A.as_of.slice(11) + ':00')) : (D.meta && D.meta[0] && D.meta[0].refreshed) || '';
     const h = +(A.as_of || '').slice(11, 13);
     const next = isNaN(h) ? '' : h < 17 ? ' Next update 5 PM.' : ' Next update 11 AM.';
-    $('fresh').textContent = 'Updated ' + when + '.' + next;
+    const age = A.as_of ? (Date.now() - new Date(A.as_of.replace(' ', 'T') + ':00+05:00').getTime()) / 36e5 : 0;
+    const fr = $('fresh'); fr.classList.toggle('is-stale', age > 14);
+    fr.replaceChildren(el('i', 'pulse'), document.createTextNode(age > 14
+      ? 'Data from ' + when + ': the last refresh did not run, so numbers are ' + Math.max(1, Math.floor(age / 24)) + (Math.floor(age / 24) > 1 ? ' days' : ' day') + ' old.' + next
+      : 'Updated ' + when + '.' + next));
     $('foot-fresh').textContent = 'Updated ' + when + ', refreshes daily at 11 AM and 5 PM PKT. Order data runs to the end of ' + fD(MAX, true) + '.';
   }
 
