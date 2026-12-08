@@ -3,6 +3,24 @@ Orders split across several parcels use each parcel's own items (fulfillment lin
 import json, requests, pandas as pd
 
 ACC = "tlc-pk-store"
+
+
+def _pk_account():
+    """The TLC PK store's Composio account. Its connection is sometimes re-created without the alias, so fall back to
+    the default Shopify account, and use it only if it really is the PK store (thelinencompany.myshopify.com)."""
+    for acc in ("tlc-pk-store", None):
+        kw = {"account": acc} if acc else {}
+        r, e = run_composio_tool("SHOPIFY_GRAPH_QL_ADMIN_EXECUTE", {"document": "{shop{myshopifyDomain}}"}, **kw)
+        if e:
+            continue
+        d = (r or {}).get("data") or {}
+        d = d.get("data", d)
+        if ((d.get("shop") or {}).get("myshopifyDomain") or "") == "thelinencompany.myshopify.com":
+            return acc
+    raise RuntimeError("TLC PK Shopify is not connected in Composio (no account named tlc-pk-store, and the default Shopify account is not pk.thelinen.company). Reconnect it and name it tlc-pk-store.")
+
+
+ACC = _pk_account()
 UNIT = {"GRAMS": 0.001, "KILOGRAMS": 1.0, "POUNDS": 0.45359237, "OUNCES": 0.028349523}
 
 
@@ -17,7 +35,7 @@ def export_weights(run_composio_tool, since):
     } }
   }
 }""" % since
-    r, e = run_composio_tool("SHOPIFY_BULK_QUERY_OPERATION", {"query": q, "timeout_seconds": 170, "poll_interval_seconds": 3}, account=ACC)
+    r, e = run_composio_tool("SHOPIFY_BULK_QUERY_OPERATION", {"query": q, "timeout_seconds": 170, "poll_interval_seconds": 3}, **({"account": ACC} if ACC else {}))
     if e: raise RuntimeError(e)
     url = (r.get("data") or {}).get("url")
     names, rows = {}, []
@@ -51,7 +69,7 @@ def split_weights(run_composio_tool, names):
     for i in range(0, len(names), 25):
         chunk = names[i:i + 25]
         q = " OR ".join("name:%s" % n.lstrip("#") for n in chunk)
-        r, e = run_composio_tool("SHOPIFY_GRAPH_QL_QUERY", {"query": SPLIT_Q, "variables": {"q": q}}, account=ACC)
+        r, e = run_composio_tool("SHOPIFY_GRAPH_QL_QUERY", {"query": SPLIT_Q, "variables": {"q": q}}, **({"account": ACC} if ACC else {}))
         if e: continue
         data = r.get("data") or {}
         data = data.get("data", data)

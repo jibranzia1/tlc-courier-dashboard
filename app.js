@@ -57,7 +57,7 @@
   $('unlock').addEventListener('submit', (e) => { e.preventDefault(); if ($('pw').value) unlock($('pw').value, $('remember').checked); else { $('err').textContent = 'Enter the password.'; $('pw').focus(); } });
   $('pw').addEventListener('input', () => { $('pw').removeAttribute('aria-invalid'); $('err').textContent = ''; });
   $('lockout').addEventListener('click', () => {
-    store.del(); D = null; booted = false; PW = null; BILL = null; billLoading = null; BL = null; FX = null; PACK = null; packLoading = null;
+    store.del(); D = null; booted = false; PW = null; BILL = null; billLoading = null; BL = null; FX = null; PACK = null; packLoading = null; MONEY = null; try { localStorage.removeItem('tlc-money-pw'); } catch (e) { /* private mode */ }
     $('app').hidden = true; $('lock').hidden = false; $('pw').value = ''; $('pw').focus();
   });
 
@@ -112,8 +112,8 @@
   };
 
   // ---------- state ----------
-  const st = { tab: 'overview', p: '60', from: null, to: null, lc: 'all', la: '14', lq: '', shown: 50, bc: 'all', bk: 'claim', blc: 'all', bq: '', bshown: 50, fs: 'missing', fshown: 50, pkr: '7' };
-  const TABS = ['overview', 'qwqer', 'postex', 'leopards', 'late', 'speed', 'returns', 'pickups', 'costs', 'bills', 'packing'];
+  const st = { tab: 'overview', p: '60', from: null, to: null, lc: 'all', la: '14', lq: '', shown: 50, bc: 'all', bk: 'claim', blc: 'all', bq: '', bshown: 50, fs: 'missing', fshown: 50, pkr: '7', mbc: 'all', mpf: 'all', mshown: 50 };
+  const TABS = ['overview', 'qwqer', 'postex', 'leopards', 'late', 'speed', 'returns', 'pickups', 'costs', 'bills', 'packing', 'money'];
   function readHash() {
     const h = new URLSearchParams(location.hash.slice(1));
     if (TABS.includes(h.get('t'))) st.tab = h.get('t');
@@ -748,7 +748,7 @@
     if (!PACK) {
       $('pk-say').textContent = 'Opening the packing check.';
       loadPack().then(() => { if (st.tab === 'packing') renderPacking(true); })
-        .catch(() => { $('pk-say').textContent = 'The packing check is not ready yet. It is written at the next refresh, 11 AM or 6 PM; reload the page after that.'; });
+        .catch(() => { $('pk-say').textContent = 'The packing check is not ready yet. It is written at the next refresh, 11 AM or 5 PM; reload the page after that.'; });
       return;
     }
     pressSeg($('pk-r'), 'v', st.pkr);
@@ -785,6 +785,89 @@
     growBars($('p-packing'));
   }
   $('pk-r').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; st.pkr = b.dataset.v; renderPacking(false); });
+
+  // ---------- render: money ----------
+  // COD in the bank, courier bills and open money items. Own file, own password (not the dashboard password).
+  const MKEY = 'tlc-money-pw';
+  const mstore = {
+    get() { try { return localStorage.getItem(MKEY); } catch (e) { return null; } },
+    set(v) { try { localStorage.setItem(MKEY, v); } catch (e) { /* private mode */ } },
+    del() { try { localStorage.removeItem(MKEY); } catch (e) { /* private mode */ } },
+  };
+  let MONEY = null;
+  const fRsN = (v) => (v == null || isNaN(v)) ? '-' : fRs(v);
+  const fMD = (s) => (s ? fD(s, true) : '-');
+  const mStat = (s) => {
+    const cls = /^Received$|^Paid$|Found by finance/.test(s) ? 'tag ok' : /NOT FOUND|Dispute/.test(s) ? 'tag late' : /To pay|amount differs|not received|Not in bank yet/i.test(s) ? 'tag warn' : 'tag';
+    return el('span', cls, s);
+  };
+  async function openMoney(pw, remember) {
+    $('m-go').disabled = true; $('m-go').textContent = 'Opening'; $('m-err').textContent = '';
+    try {
+      MONEY = window.TLC_PREVIEW_MONEY || await decrypt(pw, 'money.enc.json');
+      if (remember) mstore.set(pw); else mstore.del();
+      renderMoney(true);
+    } catch (err) {
+      mstore.del();
+      $('m-pw').setAttribute('aria-invalid', 'true');
+      $('m-err').textContent = err && err.message === 'fetch' ? 'The money file is not there yet. It is written every day at about 11:30 AM.' : 'That password did not open the money tab.';
+    } finally { $('m-go').disabled = false; $('m-go').textContent = 'Open money'; }
+  }
+  $('m-lock').addEventListener('submit', (e) => { e.preventDefault(); if ($('m-pw').value) openMoney($('m-pw').value, $('m-remember').checked); else { $('m-err').textContent = 'Enter the money password.'; $('m-pw').focus(); } });
+  $('m-pw').addEventListener('input', () => { $('m-pw').removeAttribute('aria-invalid'); $('m-err').textContent = ''; });
+  $('m-lockbtn').addEventListener('click', () => { mstore.del(); MONEY = null; $('m-pw').value = ''; renderMoney(false); $('m-pw').focus(); });
+  function renderMoney(first) {
+    if (!MONEY) {
+      const saved = mstore.get();
+      $('m-lock').hidden = false; $('m-body').hidden = true;
+      if (saved || window.TLC_PREVIEW_MONEY) { $('m-pw').value = saved || ''; openMoney(saved, true); }
+      return;
+    }
+    $('m-lock').hidden = true; $('m-body').hidden = false;
+    const M = MONEY, F = M.figs;
+    const t = M.as_of.slice(11);
+    $('m-say').textContent = 'Updated ' + fD(M.as_of.slice(0, 10), true) + ', ' + d3.timeFormat('%-I:%M %p')(new Date('2000-01-01T' + t + ':00')) + '. Bank file from finance covers up to ' + fMD(M.bank_to) + '. Checks start ' + fMD(M.since) + '.';
+    figs($('m-figs'), [
+      { label: 'COD received in the bank', value: F.cod_in, fmt: fRs, sub: 'PostEx ' + fRs(F.postex_in) + ', Leopards ' + fRs(F.leopards_in) + ', QWQER ' + fRs(F.qwqer_in) },
+      { label: 'Payments not found in the bank', value: F.not_found, alert: F.not_found > 0, sub: F.not_found ? fRs(F.not_found_rs) + ' to check with finance' : 'every payment up to the bank file date is matched' },
+      { label: 'Bills to pay now', value: F.to_pay, fmt: fRs, sub: 'checked and correct' },
+      { label: 'Overbilled, in dispute', value: F.disputed, fmt: fRs, alert: F.disputed > 0, sub: F.disputed ? 'do not pay until corrected' : 'nothing in dispute' },
+    ]);
+    $('money-count').textContent = (M.open || []).length ? fInt(M.open.length) : '';
+    table($('m-open'), [['Courier'], ['Item'], ['Amount', 'n'], ['Direction'], ['Next step']],
+      (M.open || []).map((o) => [td(COL[o.c] ? who(o.c) : o.c), td(o.what), td(fRsN(o.amt), 'n cell-big'), td(o.way, 'small'), td(o.next, 'small dim')]), { animate: first });
+    $('m-open').closest('.sec').hidden = !(M.open || []).length;
+    pressSeg($('m-bc'), 'v', st.mbc);
+    const bl = M.bills.filter((b) => st.mbc === 'all' || b.c === st.mbc);
+    table($('m-bills'), [['Month'], ['Courier'], ['Bill no.'], ["Courier's system", 'n'], ['Bill', 'n'], ['To pay', 'n'], ['Paid', 'n'], ['Status'], ['Note']],
+      bl.map((b) => [td(fMonth(b.m)), td(who(b.c)), td(b.ref || '-', 'small'), td(b.system == null ? '-' : (b.est ? '~' : '') + fRs(b.system), 'n'),
+        td(fRsN(b.amount), 'n cell-big'), td(b.pay != null ? fRs(b.pay) : '-', 'n'), td(fRsN(b.paid), 'n'), td(mStat(b.status)), td(b.issue || b.note || '', 'small')]), { animate: first });
+    pressSeg($('m-pf'), 'v', st.mpf);
+    renderMoneyPays();
+    table($('m-qw'), [['Delivery month'], ['Delivered parcels', 'n'], ['COD on parcels', 'n'], ['Owed to us (after 4%)', 'n'], ['Received in bank', 'n'], ['Running balance', 'n']],
+      M.qwqer.map((r, i) => [td(fMonth(r.m)), td(fInt(r.parcels), 'n'), td(fRs(r.cod), 'n'), td(fRs(r.owed), 'n'), td(fRs(r.received), 'n'),
+        td((r.bal >= 0 ? '+' : '') + fRs(r.bal), 'n cell-big' + (i === M.qwqer.length - 1 && r.bal < 0 ? ' bad-t' : ''))]));
+    table($('m-qret'), [['Tracking'], ['COD QWQER paid us', 'n'], ['COD invoice'], ['Invoice date']],
+      M.qret.map((r) => [td(r.cn), td(fRs(r.cod), 'n'), td(r.inv || '-', 'small'), td(fMD(r.invd))]));
+    $('m-qret').closest('.sec').hidden = !M.qret.length;
+    table($('m-misc'), [['Date'], ['Payment'], ['Extra charge', 'n'], ['Adjustment', 'n'], ['Net paid', 'n']],
+      M.misc.map((r) => [td(fMD(r.date)), td(r.id, 'small'), td(fRsN(r.misc), 'n cell-big'), td(r.adj ? fRs(r.adj) : '-', 'n'), td(fRsN(r.net), 'n')]));
+    $('m-misc').closest('.sec').hidden = !M.misc.length;
+    table($('m-unm'), [['Bank date'], ['Finance tag'], ['Amount', 'n'], ['Narration']],
+      M.unmatched.map((r) => [td(fMD(r.date)), td(r.tag || '-'), td(fRs(r.amt), 'n'), td(r.desc, 'small dim')]));
+    $('m-unm').closest('.sec').hidden = !M.unmatched.length;
+    growBars($('p-money'));
+  }
+  function renderMoneyPays() {
+    const P0 = MONEY.pays.filter((p) => st.mpf === 'all' ? true : st.mpf === 'issue' ? !/^Received$|Found by finance|After the last bank file/.test(p.status) : p.who === st.mpf);
+    table($('m-pays'), [['Date'], ['Courier'], ['Payment no.'], ['Parcels', 'n'], ['Expected', 'n'], ['In bank', 'n'], ['Bank date'], ['Days late', 'n'], ['Status']],
+      P0.slice(0, st.mshown).map((p) => [td(fMD(p.date)), td(who(p.who)), td(p.id, 'small'), td(p.parcels ? fInt(p.parcels) : '-', 'n'), td(fRsN(p.net), 'n'),
+        td(fRsN(p.bank_amt), 'n'), td(fMD(p.bank_date)), td(p.days == null ? '-' : fInt(p.days), 'n'), td(mStat(p.status))]));
+    $('m-more').hidden = P0.length <= st.mshown;
+  }
+  $('m-bc').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b || !MONEY) return; st.mbc = b.dataset.v; renderMoney(false); });
+  $('m-pf').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b || !MONEY) return; st.mpf = b.dataset.v; st.mshown = 50; pressSeg($('m-pf'), 'v', st.mpf); renderMoneyPays(); });
+  $('m-more').addEventListener('click', () => { st.mshown += 50; renderMoneyPays(); });
 
   // ---------- render: bills ----------
   // The bill check (weights and rates, Jun onwards) lives in its own encrypted file and opens on first visit.
@@ -835,7 +918,7 @@
     if (!BILL) {
       $('bill-say').textContent = 'Opening the bill check.';
       loadBill().then(() => { if (st.tab === 'bills') renderBills(true); })
-        .catch(() => { $('bill-say').textContent = 'The bill check could not be opened. It is written at the next refresh, 11 AM or 6 PM; reload the page after that.'; });
+        .catch(() => { $('bill-say').textContent = 'The bill check could not be opened. It is written at the next refresh, 11 AM or 5 PM; reload the page after that.'; });
       return;
     }
     const B = BILL, M = B.months;
@@ -1182,6 +1265,7 @@
     else if (name === 'costs') renderCosts(a, first);
     else if (name === 'bills') renderBills(first);
     else if (name === 'packing') renderPacking(first);
+    else if (name === 'money') renderMoney(first);
     else { const c = CS.find((x) => CKEY[x] === name); if (c) renderCourier(c, a, first); }
   }
   function update() {
@@ -1198,16 +1282,16 @@
   function fresh() {
     const when = A.as_of ? fD(A.as_of.slice(0, 10)) + ', ' + d3.timeFormat('%-I:%M %p')(new Date('2000-01-01T' + A.as_of.slice(11) + ':00')) : (D.meta && D.meta[0] && D.meta[0].refreshed) || '';
     const h = +(A.as_of || '').slice(11, 13);
-    const next = isNaN(h) ? '' : h < 18 ? ' Next update 6 PM.' : ' Next update 11 AM.';
+    const next = isNaN(h) ? '' : h < 17 ? ' Next update 5 PM.' : ' Next update 11 AM.';
     $('fresh').textContent = 'Updated ' + when + '.' + next;
-    $('foot-fresh').textContent = 'Updated ' + when + ', refreshes daily at 11 AM and 6 PM PKT. Order data runs to the end of ' + fD(MAX, true) + '.';
+    $('foot-fresh').textContent = 'Updated ' + when + ', refreshes daily at 11 AM and 5 PM PKT. Order data runs to the end of ' + fD(MAX, true) + '.';
   }
 
   function failOld() {
     TABS.forEach((t) => { $('p-' + t).hidden = true; });
     $('rangebar').hidden = true; $('tabs').hidden = true;
     const f = $('fail'); f.hidden = false;
-    f.replaceChildren(el('h2', null, 'New data on its way'), el('p', null, 'This version of the dashboard needs the new data file. It is written at the next refresh, 11 AM or 6 PM. Reload the page after that.'));
+    f.replaceChildren(el('h2', null, 'New data on its way'), el('p', null, 'This version of the dashboard needs the new data file. It is written at the next refresh, 11 AM or 5 PM. Reload the page after that.'));
   }
 
   function boot() {

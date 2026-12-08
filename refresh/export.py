@@ -1,6 +1,24 @@
 
 import json, time, datetime as dt, requests, pandas as pd
 ACC = "tlc-pk-store"
+
+
+def _pk_account():
+    """The TLC PK store's Composio account. Its connection is sometimes re-created without the alias, so fall back to
+    the default Shopify account, and use it only if it really is the PK store (thelinencompany.myshopify.com)."""
+    for acc in ("tlc-pk-store", None):
+        kw = {"account": acc} if acc else {}
+        r, e = run_composio_tool("SHOPIFY_GRAPH_QL_ADMIN_EXECUTE", {"document": "{shop{myshopifyDomain}}"}, **kw)
+        if e:
+            continue
+        d = (r or {}).get("data") or {}
+        d = d.get("data", d)
+        if ((d.get("shop") or {}).get("myshopifyDomain") or "") == "thelinencompany.myshopify.com":
+            return acc
+    raise RuntimeError("TLC PK Shopify is not connected in Composio (no account named tlc-pk-store, and the default Shopify account is not pk.thelinen.company). Reconnect it and name it tlc-pk-store.")
+
+
+ACC = _pk_account()
 def export_orders(run_composio_tool, since):
     q = """
 {
@@ -13,7 +31,7 @@ def export_orders(run_composio_tool, since):
     } }
   }
 }""" % since
-    r, e = run_composio_tool("SHOPIFY_BULK_QUERY_OPERATION", {"query": q, "timeout_seconds": 170, "poll_interval_seconds": 3}, account=ACC)
+    r, e = run_composio_tool("SHOPIFY_BULK_QUERY_OPERATION", {"query": q, "timeout_seconds": 170, "poll_interval_seconds": 3}, **({"account": ACC} if ACC else {}))
     if e: raise RuntimeError(e)
     return r
 def to_df(url):

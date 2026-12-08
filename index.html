@@ -292,6 +292,9 @@ tbody tr.in { animation: rowin var(--dur-long) var(--ease-out) both; }
 .filters { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-sm) var(--space-md); }
 .filters .input { min-width: 220px; }
 .more { justify-self: start; }
+.money-lock { display: grid; gap: var(--space-sm); max-width: 420px; padding: var(--space-lg) 0; }
+.money-lock h2 { margin: 0; }
+.tag.ok { background: color-mix(in oklab, var(--color-accent) 35%, var(--color-paper)); color: var(--color-accent-ink); }
 
 /* returns, not connected */
 .connect { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-md); }
@@ -381,6 +384,7 @@ tbody tr.in { animation: rowin var(--dur-long) var(--ease-out) both; }
         <button class="tab" role="tab" id="t-costs" aria-controls="p-costs" data-tab="costs">Costs</button>
         <button class="tab" role="tab" id="t-bills" aria-controls="p-bills" data-tab="bills">Bills<span class="count" id="bill-count"></span></button>
         <button class="tab" role="tab" id="t-packing" aria-controls="p-packing" data-tab="packing">Packing</button>
+        <button class="tab" role="tab" id="t-money" aria-controls="p-money" data-tab="money">Money<span class="count" id="money-count"></span></button>
         <span class="tab-ind" id="tab-ind" aria-hidden="true"></span>
       </nav>
     </div>
@@ -603,6 +607,68 @@ tbody tr.in { animation: rowin var(--dur-long) var(--ease-out) both; }
         <div class="sec-head"><h2>Daily packing lists received</h2><p>From the Google Drive folder "TLC PK - Warehouse Daily Packing Lists".</p></div>
         <div class="table-wrap"><table id="pk-files"></table></div>
       </section>
+    </section>
+
+    <!-- MONEY -->
+    <section class="panel-tab" id="p-money" role="tabpanel" aria-labelledby="t-money" hidden>
+      <form class="money-lock" id="m-lock" novalidate>
+        <h2>Money is locked</h2>
+        <p class="note">COD received in the bank, courier bills and payments. This tab has its own password, separate from the dashboard password.</p>
+        <div class="field">
+          <label for="m-pw">Money password</label>
+          <input class="input" id="m-pw" type="password" autocomplete="off" required aria-describedby="m-err">
+        </div>
+        <label class="check"><input type="checkbox" id="m-remember" checked> Remember on this device</label>
+        <button class="btn btn-primary" id="m-go" type="submit">Open money</button>
+        <p class="err" id="m-err" role="alert"></p>
+      </form>
+      <div id="m-body" hidden>
+        <p class="note" id="m-say"></p>
+        <div class="figs" id="m-figs"></div>
+        <section class="sec">
+          <div class="sec-head"><h2>Open money items</h2><p>Amounts still to sort out with a courier or finance. Nothing here is lost; each needs one action.</p></div>
+          <div class="table-wrap"><table id="m-open"></table></div>
+        </section>
+        <section class="sec">
+          <div class="sec-head"><h2>Courier bills</h2><p>Each month's bill against the courier's own system and what finance paid. "Courier's system" is our check from the courier's parcel data, incl. 16% GST.</p></div>
+          <div class="filters"><div class="seg" role="group" aria-label="Courier" id="m-bc"><span class="seg-ind" aria-hidden="true"></span><button type="button" data-v="all">All</button><button type="button" data-v="QWQER">QWQER</button><button type="button" data-v="PostEx">PostEx</button><button type="button" data-v="Leopards">Leopards</button></div></div>
+          <div class="table-wrap"><table id="m-bills"></table></div>
+        </section>
+        <section class="sec">
+          <div class="sec-head"><h2>COD payments and the bank</h2><p>Every COD payment PostEx and Leopards say they sent since June, matched to finance's bank file. Both pay from the same account (FBL 0110Z030027965).</p></div>
+          <div class="filters"><div class="seg" role="group" aria-label="Payments" id="m-pf"><span class="seg-ind" aria-hidden="true"></span><button type="button" data-v="all">All</button><button type="button" data-v="PostEx">PostEx</button><button type="button" data-v="Leopards">Leopards</button><button type="button" data-v="issue">Not matched</button></div></div>
+          <div class="table-wrap"><table id="m-pays"></table></div>
+          <button class="btn btn-quiet more" id="m-more" type="button" hidden>Show 50 more</button>
+        </section>
+        <section class="sec">
+          <div class="sec-head"><h2>QWQER COD by month</h2><p>COD on delivered parcels (after 4% tax) against what QWQER paid into the bank. QWQER pays in round Rs 10 lakh amounts and gave a Rs 10 lakh advance at the start, so being up to about Rs 10 lakh ahead is normal.</p></div>
+          <div class="table-wrap"><table id="m-qw"></table></div>
+        </section>
+        <section class="sec">
+          <div class="sec-head"><h2>Returned parcels QWQER paid us for</h2><p>QWQER marked these delivered and paid the COD, but the parcels came back. QWQER will take this back.</p></div>
+          <div class="table-wrap"><table id="m-qret"></table></div>
+        </section>
+        <section class="sec">
+          <div class="sec-head"><h2>Extra charges PostEx cut from payments</h2><p>Deductions shown in PostEx's payment records with no reason given. Negative amounts were credited back to us.</p></div>
+          <div class="table-wrap"><table id="m-misc"></table></div>
+        </section>
+        <section class="sec">
+          <div class="sec-head"><h2>Bank lines from the courier account not matched</h2><p>Money from the PostEx/Leopards account that no payment record explains. Usually parcels booked outside Shopify.</p></div>
+          <div class="table-wrap"><table id="m-unm"></table></div>
+        </section>
+        <details class="guide">
+          <summary>How the money check works</summary>
+          <dl class="guide-list">
+            <div><dt>Where it comes from</dt><dd>PostEx's payment records, Leopards' payment records and QWQER's parcel records, all read-only, plus finance's bank receipts file in the private Drive folder "Bank receipts".</dd></div>
+            <div><dt>The 4%</dt><dd>Every courier keeps 2% income tax and 2% sales tax from COD for the government. That is not a courier fee.</dd></div>
+            <div><dt>Bills</dt><dd>Bill amounts come from the invoice PDFs. Send new invoices in the chat and they are added here. Delivery charges are never taken out of COD; they are paid separately.</dd></div>
+            <div><dt>Updates</dt><dd>Every day at about 11:30 AM. A Google Sheet copy is also saved to Drive on the 3rd of each month.</dd></div>
+            <div><dt>Bank file</dt><dd>Payments after the last date in finance's bank file show as "After the last bank file" until finance adds the next file.</dd></div>
+            <div><dt>Privacy</dt><dd>This data is encrypted with the money password. The dashboard password does not open it.</dd></div>
+          </dl>
+        </details>
+        <p><button class="btn btn-secondary" id="m-lockbtn" type="button">Lock money</button></p>
+      </div>
     </section>
 
     <div class="fail" id="fail" hidden></div>
