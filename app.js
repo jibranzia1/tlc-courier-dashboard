@@ -810,7 +810,7 @@
     } catch (err) {
       mstore.del();
       $('m-pw').setAttribute('aria-invalid', 'true');
-      $('m-err').textContent = err && err.message === 'fetch' ? 'The money file is not there yet. It is written every day at about 11:30 AM.' : 'That password did not open the money tab.';
+      $('m-err').textContent = err && err.message === 'fetch' ? 'The money file is not there yet. It is written twice a day, at about 11 AM and 5 PM.' : 'That password did not open the money tab.';
     } finally { $('m-go').disabled = false; $('m-go').textContent = 'Open money'; }
   }
   $('m-lock').addEventListener('submit', (e) => { e.preventDefault(); if ($('m-pw').value) openMoney($('m-pw').value, $('m-remember').checked); else { $('m-err').textContent = 'Enter the money password.'; $('m-pw').focus(); } });
