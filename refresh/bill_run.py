@@ -76,6 +76,8 @@ elif STAGE == "lines":
 
 elif STAGE == "publish":
     src, _ = _gh_file("refresh/billing.enc.json")
+    ptxt, _ = _gh_file("pack.enc.json")  # boxes recorded in the warehouse packing lists (from 1 Dec 2026)
+    PACK = {str(r["cn"]): r for r in (decrypt_payload(json.loads(ptxt), pw).get("rows") or [])} if ptxt else {}
     exec(decrypt_payload(json.loads(src), pw)["code"])
     d, cache, LI = pd.read_pickle(TMP + "d.pkl"), pd.read_pickle(TMP + "cx.pkl"), pd.read_pickle(TMP + "li.pkl")
     RB, FX = build_frame(d, cache, LI)

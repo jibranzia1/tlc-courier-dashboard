@@ -992,7 +992,7 @@
       ['Our weight', 'Shopify weights are blank or a few grams for most products, so each product’s normal packed weight is the median weight the couriers recorded for parcels holding only that item (3 or more such parcels).'],
       ['Flagged', 'Only when a parcel was billed in a dearer weight slab than our weight plus ' + B.tol + ' kg.'],
       ['Weight claim', 'Flat, dense items where size cannot explain the extra weight. Send these lines to the courier for credit.'],
-      ['Bulky, to confirm', 'Pillows, fillers, duvets, toppers, quilted items, mattress protectors, blankets. The contract may allow billing by size, so they are held, not claimed. “Check first” marks parcels billed at 5 times our weight or more, which look like typing errors.'],
+      ['Bulky, to confirm', 'Pillows, fillers, duvets, toppers, quilted items, mattress protectors, blankets. Couriers charge whichever is higher, size or weight. Up to November a bulky charge up to 27.2 kg (our biggest carton) is accepted; above that it is a claim. From 1 December each bulky parcel is checked against the box in the warehouse packing list; it stays here until that day’s list is uploaded.'],
       ['Rate, to confirm', 'PostEx charges above its proposal rates. Held until the contract is checked.'],
       ['Limit', 'Our weight comes from the couriers’ own scales, so an across-the-board over-weighing would not show. Real weights in Shopify close this.'],
     ].concat((B.notes || []).map((n, i) => [i === 0 ? 'Rate cards' : '', n])).map(([t, d]) => { const w = el('div'); w.append(el('dt', null, t), el('dd', null, d)); return w; }));
