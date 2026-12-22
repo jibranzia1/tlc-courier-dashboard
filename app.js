@@ -873,6 +873,22 @@
     table($('m-qw'), [['Delivery month'], ['Delivered parcels', 'n'], ['COD on parcels', 'n'], ['Owed to us (after 4%)', 'n'], ['Received in bank', 'n'], ['Running balance', 'n']],
       M.qwqer.filter((r) => mInR(r.m)).map((r, i, A2) => [td(fMonth(r.m)), td(fInt(r.parcels), 'n'), td(fRs(r.cod), 'n'), td(fRs(r.owed), 'n'), td(fRs(r.received), 'n'),
         td((r.bal >= 0 ? '+' : '') + fRs(r.bal), 'n cell-big' + (i === A2.length - 1 && r.bal < 0 ? ' bad-t' : ''))]));
+    const QA = M.qw_api;
+    $('m-qwapi-sec').hidden = !QA || !!QA.error;
+    if (QA && !QA.error) {
+      figs($('m-qwapi-figs'), [
+        { label: 'COD QWQER is holding now', value: QA.held, fmt: fRs, alert: QA.held > QA.limit, sub: 'on ' + fMD(QA.held_date) + '; limit ' + fRs(QA.limit) + (QA.held > QA.limit ? ', ' + fRs(QA.held - QA.limit) + ' above it' : '') },
+        { label: 'Days above the limit', value: QA.days_over, alert: QA.days_over > 0, sub: 'of ' + fInt(QA.days) + ' days since ' + fMD(M.since) },
+        { label: 'Shipping bills QWQER shows unpaid', value: QA.ship_unpaid, fmt: fRs, sub: QA.ship_inv.filter((x) => x.status !== 'Paid').length + ' bills, incl. GST' },
+        { label: 'COD transfers QWQER recorded', value: QA.remit_rs, fmt: fRs, sub: fInt(QA.remit_n) + ' transfers, last ' + fMD(QA.remit_last) + (QA.remit_with_ref ? '' : '; QWQER gives no bank reference yet') },
+      ]);
+      table($('m-qwinv'), [['Bill no.'], ['Bill date'], ['Period'], ['Parcels', 'n'], ['Shipping', 'n'], ['GST', 'n'], ['Total', 'n'], ["QWQER's status"]],
+        QA.ship_inv.slice().reverse().map((x) => [td(x.no, 'small'), td(fMD(x.date)), td(fMD(x.frm) + ' to ' + fMD(x.to), 'small'), td(fInt(x.parcels), 'n'),
+          td(fRs(x.ship), 'n'), td(fRs(x.gst), 'n'), td(fRs(x.total), 'n cell-big'), td(x.status === 'Paid' ? 'Paid' : 'Not paid', x.status === 'Paid' ? 'small' : 'small bad-t')]));
+      table($('m-qwday'), [['Date'], ['Held at start', 'n'], ['Collected', 'n'], ['Paid to us', 'n'], ['Held at end', 'n']],
+        QA.daily.filter((x) => inR(x.d)).slice().reverse().map((x) => [td(fMD(x.d)), td(fRs(x.o), 'n'), td(fRs(x.c), 'n'), td(fRs(x.t), 'n'),
+          td(fRs(x.b), 'n cell-big' + (x.b > QA.limit ? ' bad-t' : ''))]));
+    }
     table($('m-qret'), [['Tracking'], ['COD QWQER paid us', 'n'], ['COD invoice'], ['Invoice date']],
       M.qret.filter((r) => !r.invd || inR(r.invd)).map((r) => [td(r.cn), td(fRs(r.cod), 'n'), td(r.inv || '-', 'small'), td(fMD(r.invd))]));
     $('m-qret').closest('.sec').hidden = !$('m-qret').tBodies[0].rows.length;
